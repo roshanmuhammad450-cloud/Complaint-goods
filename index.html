@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0f1b2d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Complaint Goods</title>
+<style>
+:root{--navy:#0f1b2d;--gold:#c9a24b;--bg:#f3f1ec;--line:#e4dfd3}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--navy);padding-bottom:30px}
+header{background:linear-gradient(135deg,#0f1b2d,#1f3352);color:#fff;padding:20px 16px;text-align:center;border-bottom:3px solid var(--gold)}
+h1{font-size:20px;letter-spacing:3px;color:var(--gold)}
+main{max-width:640px;margin:auto;padding:12px}
+.card{background:#fff;border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 4px 16px rgba(15,27,45,.08)}
+label{display:block;font-size:11px;font-weight:700;letter-spacing:1px;margin-bottom:6px;color:#7a6a3f}
+input,textarea,button{font:inherit;font-size:16px}
+input,textarea{width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;background:#fcfbf8;text-transform:uppercase}
+input:focus,textarea:focus,[contenteditable]:focus{outline:2px solid var(--gold)}
+.row{display:flex;gap:8px}.row .q{width:80px;flex:none}
+button{border:0;border-radius:10px;padding:11px 16px;font-weight:700;background:var(--navy);color:#fff;cursor:pointer}
+.gold{background:var(--gold);color:var(--navy)}
+.wide{width:100%;margin-top:8px}
+.hint{font-size:12px;color:#77736a;margin-top:6px}
+table{width:100%;border-collapse:collapse;table-layout:fixed}
+th{background:var(--navy);color:var(--gold);font-size:11px;letter-spacing:1px;padding:10px 6px;text-align:left}
+td{padding:9px 6px;border-bottom:1px solid var(--line);overflow-wrap:anywhere;text-transform:uppercase}
+.n{width:44px}.c{width:64px;text-align:center}.x{width:40px}
+.x button{background:none;color:#b3261e;padding:4px 8px}
+tfoot td{font-weight:800;font-size:17px;border-top:2px solid var(--gold);border-bottom:0}
+#printDate{display:none}
+#warn{color:#b3261e;font-size:13px}
+@media print{
+ *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ body{background:#fff;padding:0}
+ .noprint,.x{display:none}
+ .card{box-shadow:none;padding:0}
+ #printDate{display:block;margin-bottom:10px;font-weight:700}
+ tr{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<header><h1>COMPLAINT GOODS</h1></header>
+<main>
+ <div class="card noprint">
+  <label for="date">DATE</label>
+  <input type="date" id="date">
+  <p id="warn"></p>
+ </div>
+ <form class="card noprint" id="one">
+  <label>ADD ITEM</label>
+  <div class="row">
+   <input id="model" placeholder="MODEL" autocapitalize="characters" autocomplete="off">
+   <input id="qty" class="q" type="number" inputmode="numeric" min="1" placeholder="QTY">
+   <button class="gold">ADD</button>
+  </div>
+ </form>
+ <div class="card noprint">
+  <label for="bulk">BULK ENTRY</label>
+  <textarea id="bulk" rows="5" autocapitalize="characters" placeholder="IPHONE 13 - 2&#10;SAMSUNG A15 = 5&#10;REDMI NOTE 12, 1"></textarea>
+  <p class="hint">ഒരു വരിയിൽ ഒരു മോഡൽ. ക്വാണ്ടിറ്റിക്ക് മുമ്പ് - അല്ലെങ്കിൽ = ഇടുക. ഇടാത്തതിന് 1 എന്ന് എടുക്കും.</p>
+  <button class="wide" id="addBulk">ADD ALL</button>
+ </div>
+ <div class="card">
+  <div id="printDate"></div>
+  <table>
+   <thead><tr><th class="n">NO</th><th>MODEL</th><th class="c">QTY</th><th class="x"></th></tr></thead>
+   <tbody id="rows"></tbody>
+   <tfoot><tr><td></td><td>TOTAL</td><td class="c" id="total">0</td><td class="x"></td></tr></tfoot>
+  </table>
+ </div>
+ <div class="row noprint">
+  <button class="gold" style="flex:1" id="print">PRINT / PDF</button>
+  <button id="clear">CLEAR</button>
+ </div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const KEY='complaintGoods';
+let data={};
+try{data=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+const d=new Date();
+$('date').value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+let day=$('date').value;
+const list=()=>data[day]||(data[day]=[]);
+function save(){
+ try{localStorage.setItem(KEY,JSON.stringify(data));$('warn').textContent=''}
+ catch(e){$('warn').textContent='സേവ് ആകുന്നില്ല. ക്ലോസ് ചെയ്യും മുമ്പ് PDF എടുക്കുക.'}
+}
+function parseLine(line){
+ const s=line.trim().toUpperCase();
+ if(!s)return null;
+ const m=s.match(/^(.*?)(?:\s*[=,:*\t]\s*|\s+[-–—X×]\s*)(\d+)\s*(?:PCS?|NOS?)?$/);
+ return m&&m[1].trim()?{m:m[1].trim(),q:+m[2]}:{m:s,q:1};
+}
+function total(){$('total').textContent=list().reduce((a,i)=>a+i.q,0)}
+function render(){
+ $('rows').textContent='';
+ list().forEach((item,i)=>{
+  const tr=document.createElement('tr');
+  const cell=(cls,text)=>{const td=tr.insertCell();td.className=cls;td.textContent=text;return td};
+  cell('n',i+1);
+  const m=cell('',item.m),q=cell('c',item.q);
+  m.contentEditable=q.contentEditable=true;q.inputMode='numeric';
+  m.onblur=()=>{item.m=m.textContent.trim().toUpperCase()||item.m;m.textContent=item.m;save()};
+  q.onblur=()=>{const v=parseInt(q.textContent,10);if(v>=0)item.q=v;q.textContent=item.q;total();save()};
+  m.onkeydown=q.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur()}};
+  const b=document.createElement('button');
+  b.textContent='✕';b.type='button';b.setAttribute('aria-label','Delete');
+  b.onclick=()=>{if(confirm('Delete '+item.m+'?')){list().splice(i,1);save();render()}};
+  cell('x','').append(b);
+  $('rows').append(tr);
+ });
+ total();
+ $('printDate').textContent='DATE: '+day.split('-').reverse().join('/');
+}
+$('date').onchange=()=>{if($('date').value){day=$('date').value;render()}};
+$('one').onsubmit=e=>{
+ e.preventDefault();
+ const m=$('model').value.trim().toUpperCase();
+ if(!m)return $('model').focus();
+ list().push({m,q:Math.max(1,parseInt($('qty').value,10)||1)});
+ save();render();$('one').reset();$('model').focus();
+};
+$('addBulk').onclick=()=>{
+ const items=$('bulk').value.split('\n').map(parseLine).filter(Boolean);
+ if(!items.length)return $('bulk').focus();
+ list().push(...items);$('bulk').value='';save();render();
+};
+$('print').onclick=()=>window.print();
+$('clear').onclick=()=>{if(list().length&&confirm('ഈ ഡേറ്റിലെ ലിസ്റ്റ് മുഴുവൻ കളയണോ?')){data[day]=[];save();render()}};
+render();
+</script>
+</body>
+</html>
